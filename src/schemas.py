@@ -1,15 +1,13 @@
-from typing import List
+from uuid import UUID
 
 from pydantic import BaseModel
 
 
-class Detection(BaseModel):
-    class_id: int
-    confidence: float
-    bbox: List[float]
-
-
 class Event(BaseModel):
-    camera_id: int
-    detections: List[Detection]
-    timestamp: float
+    event_type: str
+    confidence: float
+    image_path: str
+    camera_id: UUID
+
+    # detections: list[Detection] # bbox
+    # timestamp: float
