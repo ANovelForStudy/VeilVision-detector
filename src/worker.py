@@ -67,8 +67,6 @@ class CameraWorker:
             cap.release()
             self.client.close()
 
-    # В worker.py метод save_frame
-
     def save_frame(self, frame) -> str:
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
 
@@ -80,21 +78,49 @@ class CameraWorker:
         payload = {
             "event_type": event_type,
             "confidence": confidence,
-            "image_path": image_path,
+            "image_path": None,
             "camera_id": str(self.camera["id"]),
-            # "detections": [], # bbox must be included
         }
 
         print(f"[EVENT] {payload}")
 
         try:
-            # Отправка POST запроса
             response = self.client.post("/events/", json=payload)
             response.raise_for_status()
-            print(f"[EVENT SENT] Cam {self.camera['id']}: {response.status_code}")
+            event_id = response.json()["id"]
+            print(
+                f"[EVENT SENT] Cam {self.camera['id']}: "
+                f"{response.status_code}, id={event_id}"
+            )
+            self.upload_event_image(event_id, image_path)
         except httpx.HTTPError as exc:
             print(
                 f"[EVENT SENDING ERROR] Failed to send event for cam {self.camera['id']}: {exc}"
+            )
+
+    def upload_event_image(self, event_id: int, image_path: str):
+        path = Path(image_path)
+        if not path.is_file():
+            print(
+                f"[IMAGE UPLOAD ERROR] File not found for event {event_id}: {image_path}"
+            )
+            return
+
+        try:
+            with path.open("rb") as image_file:
+                response = self.client.post(
+                    f"/events/{event_id}/image",
+                    files={"image": (path.name, image_file, "image/jpeg")},
+                )
+            response.raise_for_status()
+            print(
+                f"[IMAGE UPLOADED] Event {event_id}, cam {self.camera['id']}: "
+                f"{response.status_code}"
+            )
+        except httpx.HTTPError as exc:
+            print(
+                f"[IMAGE UPLOAD ERROR] Failed to upload image for event {event_id}, "
+                f"cam {self.camera['id']}: {exc}"
             )
 
     def stop(self):
